@@ -1,99 +1,227 @@
-# bmakit
+# BMAKIT
+### Bayesian Model Averaging for Panel Data and Instrumental-Variable Models
 
-**Bayesian model averaging for panel data**
+[![Python](https://img.shields.io/badge/Python-3.x-blue.svg)](https://www.python.org/)
+[![GitHub repository](https://img.shields.io/badge/GitHub-bayolad004%2Fbmakit-black?logo=github)](https://github.com/bayolad004/bmakit)
+[![Version](https://img.shields.io/badge/version-1.0.0-brightgreen.svg)](https://github.com/bayolad004/bmakit)
+[![Status](https://img.shields.io/badge/status-research%20software-blue.svg)](https://github.com/bayolad004/bmakit)
 
-`bmakit` is a Python package for Bayesian model averaging with panel
-data. It combines three panel estimators---BACE-SDM, BMA-FLS and
-BAMLE---with a Bayesian model-averaged instrumental-variable estimator
-(BMA-IV).
+**BMAKIT** is a Python package for Bayesian model averaging (BMA) in panel-data econometrics. It provides a unified framework for estimating panel-data models and models involving potentially endogenous explanatory variables and instrumental variables.
 
-This guide explains the purpose of each method, the data structure,
-installation, basic use, output interpretation and known limitations.
+The package combines three panel-data estimation approaches:
 
-## 1. Package overview
+- **BACE-SDM** – Bayesian Averaging of Classical Estimates for Spatial/Dynamic panel-type specifications.
+- **BMA-FLS** – Bayesian Model Averaging using the Fixed-Effects Least Squares approach.
+- **BAMLE** – Bayesian Averaging using Maximum Likelihood Estimation.
 
-  -----------------------------------------------------------------------
-  Module                  Methods                 Use
-  ----------------------- ----------------------- -----------------------
-  `bmakit.panel`          BACE-SDM, BMA-FLS,      Dynamic and growth-type
-                          BAMLE                   panel models
+It also implements **BMA-IV**, a Bayesian model-averaging framework for instrumental-variable models that allows uncertainty over explanatory variables, instruments and exogeneity classifications.
 
-  `bmakit.iv`             BMA-IV                  Models with potentially
-                                                  endogenous explanatory
-                                                  variables and
-                                                  instruments
-  -----------------------------------------------------------------------
+BMAKIT is intended for applied econometric research, replication exercises and methodological experimentation.
 
-Import the package with:
+---
 
-``` python
-import bmakit as bk
-```
+## Table of Contents
 
-Choose BACE-SDM, BMA-FLS or BAMLE for panel model averaging. Choose
-BMA-IV when your research design includes potentially endogenous
-regressors and candidate instruments. These methods have different
-assumptions and are not interchangeable.
+1. [Features](#1-features)
+2. [Installation](#2-installation)
+3. [Package Structure](#3-package-structure)
+4. [Data Format](#4-data-format)
+5. [Panel-Data Estimation](#5-panel-data-estimation)
+6. [Understanding Panel Results](#6-understanding-panel-results)
+7. [Instrumental-Variable Estimation](#7-instrumental-variable-estimation-bma-iv)
+8. [Understanding BMA-IV Results](#8-understanding-bma-iv-results)
+9. [Running the Examples](#9-running-the-examples)
+10. [Lower-Level Interfaces](#10-lower-level-interfaces)
+11. [Implementation Details](#11-implementation-details)
+12. [References and Methodological Background](#12-references-and-methodological-background)
+13. [Known Limitations](#13-known-limitations)
+14. [Verification and Testing](#14-verification-and-testing)
+15. [Before Reporting Results](#15-before-reporting-results)
+
+---
+
+## 1. Features
+
+BMAKIT provides the following capabilities:
+
+| Feature | Description |
+|---|---|
+| BACE-SDM | Bayesian model averaging for dynamic panel specifications. |
+| BMA-FLS | Bayesian model averaging using a fixed-effects least-squares approach. |
+| BAMLE | Bayesian model averaging using maximum-likelihood estimation. |
+| BMA-IV | Bayesian model averaging for instrumental-variable models. |
+| Model uncertainty | Evaluates alternative combinations of explanatory variables. |
+| Endogeneity classification | Allows uncertainty over whether specified regressors are endogenous. |
+| Instrument selection | Evaluates candidate instruments within the model search. |
+| Posterior summaries | Reports posterior inclusion probabilities and model-averaged coefficients. |
+| Reproducibility | Supports random seeds and serialised model specifications. |
+| Simulation | Provides simulated panel data for demonstration and testing. |
+
+The package offers both a high-level interface based on variable names and lower-level interfaces for users who need direct control over numerical data and estimation settings.
 
 ## 2. Installation
 
-Run from the project directory:
+### Requirements
 
-``` bash
-pip install -e .
+BMAKIT uses Python and its core numerical dependencies.
+
+The core installation requires:
+
+- NumPy
+- SciPy
+
+The demonstration scripts additionally use:
+
+- pandas
+- matplotlib
+- An Excel-reading engine for `.xlsx` files
+
+### Install from the GitHub repository
+
+Clone the repository:
+
+```bash
+git clone https://github.com/bayolad004/bmakit.git
 ```
 
-This installs the core dependencies, `numpy` and `scipy`.
+Move into the project directory:
 
-For the example scripts, which use pandas, matplotlib and Excel input files, install the full dependencies:
-
-``` bash
-pip install -e ".[full]"
+```bash
+cd bmakit
 ```
 
-## 3. Recommended workflow: long-format panel data
+Install the package:
 
-The recommended interface uses variable names rather than numeric column
-positions. Your data should be a long-format table: one row per unit and
-period.
+```bash
+python -m pip install -e .
+```
 
-Example structure:
+To install the additional dependencies required by the examples:
 
-  country     year   growth   invest   school   trade
-  --------- ------ -------- -------- -------- -------
-  A           2001      2.1     18.4      6.2    35.0
-  A           2002      2.4     19.0      6.4    36.1
-  B           2001      1.8     15.2      5.9    28.0
-  B           2002      2.0     15.8      6.0    29.5
+```bash
+python -m pip install -e ".[full]"
+```
 
-The values are illustrative. Replace the names with the columns in your
-own dataset.
+### Install directly from GitHub
 
-### Data requirements
+You can also install the development version without manually cloning the repository:
 
--   Each row represents one unit in one period.
--   Each unit-period combination must be unique.
--   The panel must be balanced by default: every unit must have the same
-    periods.
--   Estimation variables must have usable values; rows with missing
-    values are dropped and counted.
--   For BAMLE, each time-invariant `z` variable must be constant within
-    a unit.
+```bash
+python -m pip install https://github.com/bayolad004/bmakit/archive/refs/heads/main.zip
+```
 
-The data layer sorts by unit and time, checks duplicate unit-period
-records, builds a lag when requested, and reports dropped observations.
-An unbalanced panel causes a clear error by default. Use
-`balanced="drop"` to retain units sharing the most common set of
-periods.
+### Upgrade
 
-### Estimate a panel model
+To update an existing installation from the repository:
 
-``` python
+```bash
+git pull origin main
+python -m pip install -e ".[full]" --upgrade
+```
+
+Import the package:
+
+```python
+import bmakit as bk
+```
+
+## 3. Package Structure
+
+BMAKIT is organised into two main estimation modules.
+
+| Module | Estimators | Main application |
+|---|---|---|
+| `bmakit.panel` | BACE-SDM, BMA-FLS, BAMLE | Dynamic and growth-type panel models |
+| `bmakit.iv` | BMA-IV | Models with potentially endogenous regressors and instrumental variables |
+
+The main project structure is:
+
+```text
+bmakit/
+│
+├── README.md
+├── pyproject.toml
+│
+├── bmakit/
+│   ├── __init__.py
+│   ├── api.py
+│   ├── simulate.py
+│   │
+│   ├── panel/
+│   │   ├── __init__.py
+│   │   ├── config.py
+│   │   ├── data.py
+│   │   ├── bace.py
+│   │   ├── fls.py
+│   │   ├── bamle.py
+│   │   ├── results.py
+│   │   └── presets.py
+│   │
+│   └── iv/
+│       ├── __init__.py
+│       ├── config.py
+│       ├── data.py
+│       ├── gmm.py
+│       ├── likelihood.py
+│       ├── linalg.py
+│       ├── model.py
+│       ├── sampler.py
+│       ├── diagnostics.py
+│       ├── policy.py
+│       └── runner.py
+│
+└── examples/
+    ├── bmakit_panel_example.py
+    ├── panel_data.xlsx
+    ├── bmakit_iv_example.py
+    └── bmakit_iv.xlsx
+```
+
+## 4. Data Format
+
+### 4.1 Panel-data structure
+
+The recommended interface uses variable names rather than numerical column positions.
+
+Panel datasets should be arranged in long format, with one observation per unit and time period.
+
+For example:
+
+| country | year | growth | invest | school | trade |
+|:---|---:|---:|---:|---:|---:|
+| A | 2001 | 2.1 | 18.4 | 6.2 | 35.0 |
+| A | 2002 | 2.4 | 19.0 | 6.4 | 36.1 |
+| B | 2001 | 1.8 | 15.2 | 5.9 | 28.0 |
+| B | 2002 | 2.0 | 15.8 | 6.0 | 29.5 |
+
+*Note: These values are illustrative and do not represent actual empirical observations.*
+
+### 4.2 Data requirements
+
+- Each row represents one unit in one period.
+- Each unit-period combination must be unique.
+- The panel must be balanced by default.
+- Estimation variables must contain usable values. Rows with missing values are dropped and counted.
+- For BAMLE, each time-invariant `z` variable must be constant within a unit.
+
+The data-processing layer sorts observations by unit and time, checks duplicate unit-period records, constructs lags when requested and reports dropped observations.
+
+By default, an unbalanced panel produces an error. The option `balanced="drop"` can be used to retain units sharing the most common set of periods.
+
+## 5. Panel-Data Estimation
+
+BMAKIT provides a common high-level interface through `PanelSpec` and `bk.fit()`.
+
+### 5.1 Basic estimation example
+
+```python
 import pandas as pd
 import bmakit as bk
 
+# Load panel dataset
 df = pd.read_csv("mydata.csv")
 
+# Define model specification
 spec = bk.PanelSpec(
     y="growth",
     id="country",
@@ -108,126 +236,129 @@ spec = bk.PanelSpec(
     seed=1
 )
 
+# Estimate model
 res = bk.fit(df, spec)
+
+# Display results
 print(res.summary())
 ```
 
-Change the variable names and settings to match your research design.
+Replace the variable names and estimation settings with those appropriate for your research design.
 
-### `PanelSpec` settings
+### 5.2 Selecting an estimator
 
-  -----------------------------------------------------------------------
-  Setting                             Meaning
-  ----------------------------------- -----------------------------------
-  `y`                                 Dependent-variable column
+The `method` argument determines the panel estimator.
 
-  `id`                                Unit identifier, such as country,
-                                      firm or person
+| Method | Estimator |
+|---|---|
+| `"bace"` | BACE-SDM |
+| `"fls"` | BMA-FLS |
+| `"bamle"` | BAMLE |
 
-  `time`                              Time-period column
+For BAMLE, time-invariant variables can be specified through `z`.
 
-  `x`                                 Candidate time-varying regressors;
-                                      list or space-separated string
+### 5.3 Main `PanelSpec` settings
 
-  `lag`                               `"auto"` creates a lag of `y`; an
-                                      existing column name uses that
-                                      column; `None` means no lag
+| Setting | Meaning |
+|---|---|
+| `y` | Dependent-variable column |
+| `id` | Unit identifier, such as country, firm or individual |
+| `time` | Time-period identifier |
+| `x` | Candidate time-varying regressors; list or space-separated string |
+| `z` | Time-invariant variables used by BAMLE |
+| `lag` | `"auto"` creates a lag of `y`; an existing column name uses that column; `None` means no lag |
+| `method` | `"bace"`, `"fls"` or `"bamle"` |
+| `prior_mean_model_size` | Prior expected number of included regressors |
+| `random_theta` | Selects the random-θ prior when `True`; fixed and random-θ priors are supported |
+| `nloop` | Number of sampler iterations |
+| `burnin` | Initial iterations discarded before posterior summaries |
+| `seed` | Random seed |
 
-  `method`                            `"bace"`, `"fls"` or `"bamle"`
+### 5.4 Save and reload a specification
 
-  `prior_mean_model_size`             Prior expected number of included
-                                      regressors
+Model specifications can be saved and reloaded:
 
-  `random_theta`                      `True` selects the random-θ prior;
-                                      fixed and random-θ priors are
-                                      supported
-
-  `nloop`                             Number of sampler iterations
-
-  `burnin`                            Initial iterations discarded before
-                                      posterior summaries
-
-  `seed`                              Random seed
-  -----------------------------------------------------------------------
-
-Save and reload a specification:
-
-``` python
+```python
 spec.to_json("spec.json")
+
 spec2 = bk.PanelSpec.from_json("spec.json")
 ```
 
-### Inspect results
+### 5.5 Inspect estimation results
 
-``` python
+```python
+# Estimation summary
 print(res.summary())
+
+# Results as a DataFrame
 table = res.to_dataframe()
+
+# Five leading models
 print(res.top(5))
+
+# Posterior inclusion probability plot
 res.plot_pip()
 ```
 
-`summary()` prints the estimation settings and posterior results.
-`to_dataframe()` returns a table, `top(5)` displays leading variables,
-and `plot_pip()` plots posterior inclusion probabilities.
+The results interface provides estimation summaries, model-level information, leading models and posterior inclusion probability plots.
 
-## 4. How to read panel-model results
+## 6. Understanding Panel Results
 
-Bayesian model averaging evaluates many candidate combinations of
-explanatory variables. The main output measures are:
+Bayesian model averaging evaluates alternative combinations of explanatory variables rather than relying on one predetermined specification.
 
-  -----------------------------------------------------------------------
-  Measure                             Meaning
-  ----------------------------------- -----------------------------------
-  Posterior inclusion probability     Posterior probability that a
-  (PIP)                               variable is included in the model
+The main reported measures are:
 
-  Posterior mean                      Model-averaged coefficient estimate
+| Measure | Interpretation |
+|---|---|
+| Posterior Inclusion Probability (PIP) | Posterior probability that a variable is included in the model |
+| Posterior Mean | Model-averaged coefficient estimate |
+| Posterior Standard Deviation | Posterior uncertainty around the coefficient |
+| t-statistic | Posterior mean divided by posterior standard deviation |
+| Posterior Mean Model Size | Average number of regressors included in sampled models |
+| Acceptance Rate | Share of proposed sampler moves accepted |
 
-  Posterior standard deviation        Posterior uncertainty around the
-                                      coefficient
+### Interpreting PIPs
 
-  t-statistic                         Reported posterior mean divided by
-                                      posterior standard deviation
+A PIP close to 1 indicates strong posterior support for including a variable under the specified model and priors.
 
-  Posterior mean model size           Average number of regressors
-                                      included in sampled models
+A PIP close to 0 indicates relatively little posterior support for inclusion.
 
-  Acceptance rate                     Share of proposed sampler moves
-                                      accepted
-  -----------------------------------------------------------------------
+Importantly, a PIP is **not the probability that a variable has a causal effect**.
 
-A PIP near 1 indicates strong posterior support for including a variable
-under the specified model and priors. A PIP near 0 indicates little
-support for inclusion. A PIP is not the probability that a variable has
-a causal effect.
+### Interpreting coefficients
 
-The coefficient sign indicates the direction of the estimated
-association, given the model and variable coding. Its substantive size
-depends on the variables' units and transformations. Do not describe a
-coefficient as an elasticity unless the model uses transformations that
-justify that interpretation.
+The coefficient sign indicates the direction of the estimated association, given the model and variable coding.
 
-A large absolute t-statistic means the posterior mean is large relative
-to its posterior standard deviation. Interpret it together with the PIP,
-model specification and research design.
+The substantive magnitude depends on the variables' units and transformations. A coefficient should not be described as an elasticity unless the model uses transformations that justify that interpretation.
 
-## 5. BMA-IV: potentially endogenous regressors
+A large absolute t-statistic means the posterior mean is large relative to its posterior standard deviation. It should be interpreted together with the PIP, model specification and research design.
 
-Use BMA-IV when some explanatory variables may be endogenous---for
-example, when they may be jointly determined with the outcome or
-correlated with the model error---and you have candidate instruments.
+## 7. Instrumental-Variable Estimation: BMA-IV
 
-BMA-IV considers alternative choices of regressors, instruments and
-exogeneity classifications.
+### 7.1 Overview
 
-### Long-format BMA-IV example
+BMA-IV is designed for models in which some explanatory variables may be endogenous.
 
-``` python
+Endogeneity may arise when explanatory variables are jointly determined with the dependent variable or correlated with the model error.
+
+BMA-IV considers alternative choices of:
+
+- Explanatory variables.
+- Instrumental variables.
+- Exogeneity classifications.
+
+It provides a Bayesian framework for accounting for uncertainty over these model components.
+
+### 7.2 Basic BMA-IV example
+
+```python
 import pandas as pd
 import bmakit as bk
 
+# Load instrumental-variable dataset
 bd = pd.read_csv("your_iv_data.csv")
 
+# Estimate BMA-IV
 iv = bk.fit(
     bd,
     bk.IVSpec(
@@ -242,80 +373,172 @@ iv = bk.fit(
     )
 )
 
+# Display results
 print(iv.summary())
+
+# Display endogenous-variable results
 print(iv.tables()["endogenous"])
 ```
 
-The names shown are those used in the example application. Replace them
-with the corresponding columns in your own dataset.
+The variable names above are those used in the example application. Replace them with the corresponding columns in your own dataset.
 
-### BMA-IV inputs
+### 7.3 BMA-IV inputs
 
-  -----------------------------------------------------------------------
-  Input                               Meaning
-  ----------------------------------- -----------------------------------
-  `y`                                 Dependent variable
+| Input | Meaning |
+|---|---|
+| `y` | Dependent variable |
+| `id` | Unit identifier |
+| `time` | Time-period identifier |
+| `endog` | Candidate regressors that may be endogenous |
+| `exog` | Regressors treated as exogenous |
+| `instruments` | Candidate instrumental variables |
+| `gmm` | GMM-style instrument settings for specified variables and lag choices |
+| `time_dummies` | Period indicators; `"auto"` requests automatic time indicators |
 
-  `id`                                Unit identifier
+## 8. Understanding BMA-IV Results
 
-  `time`                              Time-period identifier
+The BMA-IV output is divided into three main groups.
 
-  `endog`                             Candidate regressors that may be
-                                      endogenous
+### 8.1 Exogenous variables
 
-  `exog`                              Regressors treated as exogenous
+Reports posterior inclusion probabilities, posterior means and posterior quantiles for variables treated as exogenous.
 
-  `instruments`                       Candidate instrumental variables
+Period indicators may also appear in this group.
 
-  `gmm`                               GMM-style instrument settings for
-                                      specified variables and lag choices
+### 8.2 Endogenous variables
 
-  `time_dummies`                      Period indicators; `"auto"`
-                                      requests automatic time indicators
-  -----------------------------------------------------------------------
+The endogenous-variable output reports two distinct probabilities:
 
-### Reading BMA-IV output
+| Measure | Meaning |
+|---|---|
+| `pr_nonzero` | Probability that the coefficient is nonzero |
+| `pr_endogenous` | Probability that the variable is classified as endogenous |
 
-The BMA-IV output is divided into three groups.
+These probabilities answer different questions.
 
-**Exogenous variables:** reports posterior inclusion probabilities,
-posterior means and posterior quantiles for variables treated as
-exogenous. Period indicators may also appear here.
+A variable may have a high probability of a nonzero coefficient but a low probability of being endogenous.
 
-**Endogenous variables:** reports two distinct probabilities:
+The posterior mean and quantiles describe the coefficient distribution. If an interval includes zero, the coefficient sign is uncertain at that interval level.
 
--   `pr_nonzero`: probability that the coefficient is nonzero.
--   `pr_endogenous`: probability that the variable is classified as
-    endogenous.
+### 8.3 Instruments
 
-These answer different questions. A variable may have a high probability
-of a nonzero coefficient but a low probability of being endogenous. The
-posterior mean and quantiles describe the coefficient distribution. If
-an interval includes zero, its sign is uncertain at that interval level.
+The `prob_used` measure reports how frequently an instrument is selected during the model search.
 
-**Instruments:** `prob_used` reports how often an instrument is selected
-in the model search. Frequent selection does not prove instrument
-validity. The researcher must separately justify:
+Frequent selection does not establish instrument validity.
 
-1.  **Relevance:** the instrument helps explain the endogenous
-    regressor.
-2.  **Exclusion:** the instrument affects the outcome only through the
-    endogenous regressor, conditional on the model.
+Researchers must separately justify:
+
+**Relevance:** The instrument helps explain the endogenous regressor.
+
+**Exclusion:** The instrument affects the dependent variable only through the endogenous regressor, conditional on the model.
 
 Instrument-selection probability is not a test of either assumption.
 
-## 6. Lower-level array interface
+## 9. Running the Examples
 
-The package also supports direct estimation from a numeric array. This
-interface is intended for replication scripts and users who already know
-the numerical column positions. Most users should start with the
-long-format interface.
+BMAKIT includes two demonstration workflows using simulated Excel datasets.
 
-``` python
+The example datasets are provided to demonstrate the package and are separate from original or confidential research data.
+
+### 9.1 Included examples
+
+| Example script | Dataset | Purpose |
+|---|---|---|
+| `bmakit_panel_example.py` | `panel_data.xlsx` | Estimates BACE-SDM, BMA-FLS and BAMLE using `PanelSpec` |
+| `bmakit_iv_example.py` | `bmakit_iv.xlsx` | Estimates BMA-IV using `IVSpec` |
+
+### 9.2 Install example dependencies
+
+From the project directory, run:
+
+```bash
+python -m pip install -e ".[full]"
+```
+
+### 9.3 Example directory
+
+The scripts and their corresponding Excel workbooks should be in the same `examples/` folder:
+
+```text
+examples/
+│
+├── bmakit_panel_example.py
+├── panel_data.xlsx
+│
+├── bmakit_iv_example.py
+└── bmakit_iv.xlsx
+```
+
+### 9.4 Run the panel example
+
+From the project root:
+
+```bash
+python examples/bmakit_panel_example.py
+```
+
+This example estimates:
+
+1. BACE-SDM
+2. BMA-FLS
+3. BAMLE
+
+The script saves estimation summaries, model-result tables, leading models, specification files and posterior inclusion probability plots.
+
+Results are written to:
+
+```text
+examples/output_panel/
+```
+
+### 9.5 Run the BMA-IV example
+
+From the project root:
+
+```bash
+python examples/bmakit_iv_example.py
+```
+
+The script estimates the BMA-IV specification and saves the estimation summary, result tables and model specification.
+
+Results are written to:
+
+```text
+examples/output_iv/
+```
+
+### 9.6 Running in Spyder
+
+If running the scripts interactively in Spyder:
+
+1. Open the relevant example script.
+2. Set the working directory to the `examples/` folder.
+3. Confirm that the corresponding Excel workbook is in that folder.
+4. Run the entire script.
+
+Each script locates its workbook relative to the script location when executed as a standalone Python file.
+
+## 10. Lower-Level Interfaces
+
+BMAKIT also provides lower-level interfaces for users who work directly with numerical arrays or need access to additional estimation controls.
+
+Most users should start with the high-level interfaces described above.
+
+### 10.1 Panel array interface
+
+```python
 from bmakit import BMAConfig, run_bace_sdm, simulate_growth_panel
 
-sim = simulate_growth_panel(n=80, t=8, kx=8, kz=3, seed=1)
+# Generate simulated panel data
+sim = simulate_growth_panel(
+    n=80,
+    t=8,
+    kx=8,
+    kz=3,
+    seed=1
+)
 
+# Configure estimation
 cfg = BMAConfig(
     data=sim.data,
     t=sim.t,
@@ -329,118 +552,26 @@ cfg = BMAConfig(
     seed=42
 )
 
+# Estimate model
 res = run_bace_sdm(cfg)
 ```
 
-### Array layout rules
+### 10.2 Array layout requirements
 
--   The panel must be balanced.
--   Arrange rows in **unit-major order**: all periods for unit 1, then
-    all periods for unit 2, and so on.
--   Values must be numeric, with no missing values in variables used by
-    the estimator.
--   `data=` accepts an array or DataFrame.
--   `data_path=` accepts a CSV or whitespace-delimited file.
--   Use `skiprows=` if the input file has a header.
+- The panel must be balanced.
+- Arrange rows in unit-major order: all periods for unit 1, followed by all periods for unit 2, and so on.
+- Values must be numeric, with no missing values in variables used by the estimator.
+- `data=` accepts an array or DataFrame.
+- `data_path=` accepts a CSV or whitespace-delimited file.
+- Use `skiprows=` when the input file contains a header.
 
-Time effects are removed by cross-sectional demeaning. Unit effects are
-removed by orthogonal deviations for BACE and BAMLE, or by the within
-transformation for FLS.
+Time effects are removed by cross-sectional demeaning. Unit effects are removed by orthogonal deviations for BACE and BAMLE, or by the within transformation for FLS.
 
-## 7. Examples and tests
+### 10.3 Lower-level BMA-IV interface
 
-The `examples/` folder contains two ready-to-run workflows using
-simulated Excel datasets:
+The lower-level BMA-IV API uses `BMAIVConfig` and `run_bma_iv`.
 
-| File | Dataset | Purpose |
-|---|---|---|
-| `bmakit_panel_example.py` | `panel_data.xlsx` | Estimates BACE-SDM, BMA-FLS and BAMLE using `PanelSpec`. |
-| `bmakit_iv_example.py` | `bmakit_iv.xlsx` | Estimates BMA-IV using `IVSpec`, with endogenous regressors, exogenous regressors and candidate instruments. |
-
-The Excel files contain simulated demonstration data. They are separate
-from any original or confidential research dataset.
-
-### Run the examples
-
-Install the package and the dependencies used by the examples:
-
-```bash
-pip install -e ".[full]"
-```
-
-Place each script and its corresponding Excel workbook in the same
-`examples/` folder:
-
-```text
-examples/
-├── bmakit_panel_example.py
-├── panel_data.xlsx
-├── bmakit_iv_example.py
-└── bmakit_iv.xlsx
-```
-
-Run either example from the project root:
-
-```bash
-python examples/bmakit_panel_example.py
-python examples/bmakit_iv_example.py
-```
-
-Each script locates its workbook relative to the script location and
-creates its output directory automatically. The panel example writes
-results to `examples/output_panel/`; the IV example writes results to
-`examples/output_iv/`.
-
-The panel example saves estimation summaries, model-result tables, the
-five leading models, specification files and posterior inclusion
-probability plots for each of its three estimators. The IV example saves
-the estimation summary, result tables returned by the result object and
-the model specification.
-
-If you run a script interactively in Spyder, set the working directory
-to the `examples/` folder before running the entire script. The examples
-expect the Excel workbooks to be in that folder.
-
-Run the test suite:
-
-```bash
-python -m unittest discover -s tests -v
-```
-
-Tests check implementation behaviour in specified cases. Passing tests
-do not establish that a user's model assumptions are correct or that
-every applied model has converged.
-
-## 8. Practical implementation details
-
-A few implementation details affect how users specify and run models:
-
-- BACE-SDM and BMA-FLS support specifications without a lagged dependent variable (`lag_col=None`).
-- Scaling is optional. The `presets.SH_SCALE_FACTORS` preset is intended only for the corresponding SH application data; do not apply it to unrelated datasets.
-- You can provide an initial model with `init_model=[...]`; otherwise, the sampler uses its default initialization.
-- The panel estimators include numerical-stability and computational improvements, and validate common data and specification problems before estimation.
-
-For the lower-level options, see the relevant configuration and function documentation in the source code.
-
-## 9. Reference applications and estimation approach
-
-The package's panel and IV implementations are informed by two published Bayesian model-averaging applications. The papers provide methodological and empirical reference points; they do not imply that every dataset or result will be reproduced exactly.
-
-**Moral-Benito (2012).** The paper applies Bayesian model averaging to panel growth regressions with country-specific fixed effects, addressing both model uncertainty and endogeneity concerns. The package's panel methods provide related estimation approaches: BACE-SDM, BMA-FLS and BAMLE. Estimation involves evaluating alternative regressor combinations under specified model and coefficient priors, then summarising posterior inclusion probabilities and model-averaged coefficients.
-
-**León-González and Montolio (2015).** The paper develops Bayesian model averaging for fixed-effects panel regressions while allowing uncertainty over explanatory variables, instruments and exogeneity restrictions. The package's BMA-IV implementation follows this general framework using model search and MCMC sampling. Its outputs summarise the posterior support for coefficients, instrument inclusion and endogenous-variable classifications.
-
-The project may include scripts for reproducing selected comparisons with the papers. Any numerical comparison should be interpreted in light of the data, priors, instrument construction, sampler settings and simulation variation used. Replication results are not a guarantee of identical estimates in a different environment or on a different dataset.
-
-### Data and privacy
-
-The example workflows can be run with your own data or with simulated data where provided. Application datasets used during development or replication are not required to use the package and need not be included in a public GitHub repository. If you publish replication scripts, ensure they do not contain confidential data; document the expected input format and let users supply their own authorised copy of the data.
-
-## 10. BMA-IV lower-level configuration
-
-The lower-level BMA-IV API uses `BMAIVConfig` and `run_bma_iv`:
-
-``` python
+```python
 from bmakit import BMAIVConfig, run_bma_iv
 
 cfg = BMAIVConfig(
@@ -457,196 +588,182 @@ res = run_bma_iv(cfg, diagnostics=True)
 
 Useful result entries include:
 
-``` python
+```python
 res["pip_v4_cold"]       # P(gamma != 0) for endogenous regressors
 res["pip_exogi_cold"]    # Probability a variable is treated as endogenous
 res["gamma_cold"]        # Coefficient draws
 ```
 
-`summarize_policy(res)` provides the documented aid-effectiveness policy
-summaries.
+The `summarize_policy(res)` function provides the documented aid-effectiveness policy summaries.
 
-### Main options
+### 10.4 Main BMA-IV lower-level options
 
-  -----------------------------------------------------------------------
-  Option                              Meaning
-  ----------------------------------- -----------------------------------
-  `g_prior`                           `"fixed"` or `"beta"`
+| Option | Meaning |
+|---|---|
+| `g_prior` | `"fixed"` or `"beta"` |
+| `model_prior` | `"flat"` or `"beta_binomial"` |
+| `thin_coefficients` | Saves coefficient draws every k iterations to reduce computation |
+| `instrument_mode` | `"one_lag"` or `"provided"` |
 
-  `model_prior`                       `"flat"` or `"beta_binomial"`
+The fixed `g` prior uses \(g=N^{potencia}\), as in `returns3_5_Rodney_new`.
 
-  `thin_coefficients`                 Save coefficient draws every k
-                                      iterations to reduce computation
-                                      time
+The beta option uses the beta hyper-prior described in the project notes. The beta-binomial model prior follows the documented Ley-Steel form and the GAUSS expression noted in the source.
 
-  `instrument_mode`                   `"one_lag"` or `"provided"`
-  -----------------------------------------------------------------------
+With random `g`, convergence diagnostics fix `g` and `g_e` at their posterior medians, as described in the GAUSS README.
 
-The fixed `g` prior uses `g=N^potencia`, as in `returns3_5_Rodney_new`.
-The beta option uses the beta hyper-prior described in the project
-notes. The beta-binomial model prior follows the documented Ley-Steel
-form and the GAUSS expression noted in the source. With random `g`,
-convergence diagnostics fix `g` and `g_e` at their posterior medians, as
-described in the GAUSS README.
+The `gmm_style_data(base, individual, period, gdp, eda)` function constructs the 35 GMM-style instruments described in `Create_GMM_Inst.do`.
 
-The `gmm_style_data(base, individual, period, gdp, eda)` function
-constructs the 35 GMM-style instruments described in
-`Create_GMM_Inst.do`.
+## 11. Implementation Details
 
-### Implemented components
+A few implementation details affect how users specify and run models:
 
-The IV port includes forward orthogonal deviations; lagged `y2` and
-initial-GDP instruments or supplied instruments; `AdaptData`, `Johan3`,
-`BayesCalcu`, `Todasexo`, `BayesFull` and `evaluate`; the three model
-moves for instruments, regressors and gamma/exogeneity indicators;
-restrictions R1--R3; cold-chain MC3; and cold-chain convergence
-diagnostics.
+- BACE-SDM and BMA-FLS support specifications without a lagged dependent variable (`lag_col=None`).
+- Scaling is optional.
+- The `presets.SH_SCALE_FACTORS` preset is intended only for the corresponding SH application data and should not be applied to unrelated datasets.
+- Users can provide an initial model with `init_model=[...]`; otherwise, the sampler uses its default initialisation.
+- The panel estimators include numerical-stability and computational improvements, and validate common data and specification problems before estimation.
 
-### Known BMA-IV limitations
+For lower-level options, consult the relevant configuration and function documentation in the source code.
 
-**Hot-chain diagnostics are experimental.** `bmakit.convergence_hot` and
-`bmakit.total_visited_probability_hot` port the GAUSS `Converg_Hot` and
-`Total_Prob_Hot` routines using Chib's method. The current results have
-been inconsistent in some tests. On the BD data, the reported
-correlation is near zero, while the paper reports a value above 0.86.
+## 12. References and Methodological Background
 
-Therefore: - Do not use these hot-chain diagnostic functions as proof of
-convergence. - Run multiple chains with different seeds. - Compare
-posterior summaries and model visit frequencies across chains. - The
-cold-chain diagnostics from `diagnostics=True` are documented as
-reliable.
+BMAKIT's panel and instrumental-variable implementations are informed by published Bayesian model-averaging applications.
 
-Other features not implemented: - The gamma-prior alternative described
-for `returns_Steel`; the beta hyper-prior is the available baseline. -
-The hot1/hot2 three-temperature variant, which is commented out in the
-GAUSS code. - Policy summaries beyond `gA`, `gAP`, `gP` and `gInitial`.
+### 12.1 Panel-data model averaging
 
-The port follows the GAUSS code as written, including two details
-flagged for review against the original source: the expression
-`SB4=(DAIM-1-SM4)/SM1` uses `SM1` where `SM4` may have been intended;
-and an assignment in `BayesHotCold` overwrites the gamma-block part of
-`dif2`. As in the GAUSS code, `(g, g_e)` are resampled only in the cold
-state, and exogeneity indicators change only in the cold state.
+**Moral-Benito (2012)** applies Bayesian model averaging to panel growth regressions with country-specific fixed effects, addressing model uncertainty and endogeneity concerns.
 
-### Cold and hot-cold chains
+The package's panel methods provide related estimation approaches: BACE-SDM, BMA-FLS and BAMLE.
 
--   `chain="cold"` runs the analytic cold chain. It is faster and
-    deterministic given the model; coefficient draws use the
-    conditional-t approximation.
--   `chain="hotcold"` runs the full sampler described in the paper. It
-    uses Gibbs sampling for `(gamma, Sigma, Pi_X, pi00)` in the hot
-    state, model moves scored by the marginal likelihood conditional on
-    `Sigma`, and Metropolis switches between states.
+Estimation involves evaluating alternative regressor combinations under specified model and coefficient priors, then summarising posterior inclusion probabilities and model-averaged coefficients.
 
-When the hot-cold chain is run, results are stored under keys ending in
-`_hot` and `_cold`. `marginal_impacts(res)` uses the hot chain when it
-is available.
+### 12.2 Bayesian model averaging with endogeneity
 
-## 11. Verification and what it does not prove
+**León-González and Montolio (2015)** develop Bayesian model averaging for fixed-effects panel regressions while allowing uncertainty over explanatory variables, instruments and exogeneity restrictions.
 
-The tests check, among other things:
+BMAKIT's BMA-IV implementation follows this general framework using model search and MCMC sampling.
 
--   The orthogonal-deviation routine against its mathematical
-    definition.
--   Invariance of the log marginal likelihood to variable ordering.
--   Whether the true model is preferred to deliberately incorrect models
-    in clean simulated IV systems.
--   Whether endogeneity classification behaves as expected in simulated
-    cases.
--   Whether the endogeneity Bayes factor tracks a classical
-    control-function statistic.
--   Whether the posterior mean of gamma at the favoured model matches
-    2SLS in the tested setup.
--   Agreement between model visit frequencies and analytic model
-    probabilities in the documented application-data test.
+Its outputs summarise posterior support for coefficients, instrument inclusion and endogenous-variable classifications.
 
-These tests support the implementation in the tested situations. They do
-not prove that every applied model is correctly specified, that
-instruments are valid, or that every chain has converged.
+The project may include scripts for reproducing selected comparisons with these papers. Numerical comparisons should be interpreted in light of the data, priors, instrument construction, sampler settings and simulation variation used. Replication results do not guarantee identical estimates in a different environment or on a different dataset.
 
-The documented comparisons are against published paper results. Exact
-agreement with the original GAUSS output has not been established. For a
-closer implementation check, compare `evaluate_model(cfg, {...})` with
-the corresponding GAUSS `evaluate(...)` result using the same authorised
-input data and specification.
+### References
 
-## 12. Before reporting results
+1. Moral-Benito, E. (2012). Determinants of economic growth: A Bayesian panel data approach. *The Review of Economics and Statistics*, 94(2), 566–579. https://doi.org/10.1162/REST_a_00154
 
-Use this checklist before presenting estimates in a thesis, paper or
-report:
+2. León-González, R., & Montolio, D. (2015). Endogeneity and panel data in growth regressions: A Bayesian model averaging approach. *Journal of Macroeconomics*, 46, 23–39. https://doi.org/10.1016/j.jmacro.2015.07.003
 
-1.  Check unit identifiers, time periods, duplicate records, missing
-    values and panel balance.
-2.  Define every variable and report its units and transformations.
-3.  Explain why the selected estimator fits the research question.
-4.  Report model-size and coefficient priors.
-5.  Report iterations, burn-in, random seed, chain type and diagnostics.
-6.  Check sampler behaviour; iteration count alone does not establish
-    convergence.
-7.  Explain instrument relevance and the exclusion restriction
-    separately.
-8.  Interpret PIPs as model-inclusion probabilities, not probabilities
-    of causality.
-9. Disclose relevant implementation limitations and experimental
-   diagnostics.
+## 13. Known Limitations
 
-## 13. Project structure
+### 13.1 Hot-chain diagnostics
 
-``` text
-bmakit/
-├── pyproject.toml
-├── README.md
-├── bmakit/
-│   ├── __init__.py
-│   ├── simulate.py
-│   ├── panel/     # config, data, BACE, FLS, BAMLE, results, presets
-│   └── iv/        # config, data, linear algebra, model, likelihood,
-│   │              # sampler, diagnostics, policy, runner
-├── examples/
-│   ├── bmakit_panel_example.py
-│   ├── panel_data.xlsx
-│   ├── bmakit_iv_example.py
-│   └── bmakit_iv.xlsx
-└── tests/
-    └── test_bmakit.py
+The functions `bmakit.convergence_hot` and `bmakit.total_visited_probability_hot` port the GAUSS `Converg_Hot` and `Total_Prob_Hot` routines using Chib's method.
+
+The current results have been inconsistent in some tests.
+
+On the BD data, the reported correlation is near zero, while the paper reports a value above 0.86.
+
+Therefore:
+
+- Do not use these hot-chain diagnostic functions as proof of convergence.
+- Run multiple chains with different seeds.
+- Compare posterior summaries and model visit frequencies across chains.
+- The cold-chain diagnostics from `diagnostics=True` are documented as reliable.
+
+### 13.2 Other unimplemented features
+
+The following features are not currently implemented:
+
+- The gamma-prior alternative described for `returns_Steel`; the beta hyper-prior is the available baseline.
+- The hot1/hot2 three-temperature variant, which is commented out in the GAUSS code.
+- Policy summaries beyond `gA`, `gAP`, `gP` and `gInitial`.
+
+### 13.3 Implementation details flagged for review
+
+The port follows the GAUSS code as written, including two details flagged for review against the original source:
+
+1. The expression `SB4=(DAIM-1-SM4)/SM1` uses `SM1` where `SM4` may have been intended.
+2. An assignment in `BayesHotCold` overwrites the gamma-block part of `dif2`.
+
+As in the GAUSS code, `(g, g_e)` are resampled only in the cold state, and exogeneity indicators change only in the cold state.
+
+### 13.4 Cold and hot-cold chains
+
+- `chain="cold"` runs the analytic cold chain. It is faster and deterministic given the model; coefficient draws use the conditional-t approximation.
+- `chain="hotcold"` runs the full sampler described in the paper. It uses Gibbs sampling for `(gamma, Sigma, Pi_X, pi00)` in the hot state, model moves scored by the marginal likelihood conditional on `Sigma`, and Metropolis switches between states.
+
+When the hot-cold chain is run, results are stored under keys ending in `_hot` and `_cold`.
+
+`marginal_impacts(res)` uses the hot chain when it is available.
+
+## 14. Verification and Testing
+
+The test suite checks, among other things:
+
+- The orthogonal-deviation routine against its mathematical definition.
+- Invariance of the log marginal likelihood to variable ordering.
+- Whether the true model is preferred to deliberately incorrect models in clean simulated IV systems.
+- Whether endogeneity classification behaves as expected in simulated cases.
+- Whether the endogeneity Bayes factor tracks a classical control-function statistic.
+- Whether the posterior mean of gamma at the favoured model matches 2SLS in the tested setup.
+- Agreement between model visit frequencies and analytic model probabilities in the documented application-data test.
+
+Run the test suite from the project directory:
+
+```bash
+python -m unittest discover -s tests -v
 ```
 
-## 14. Quick reference
+Passing tests support the implementation in the tested situations. They do not establish that every applied model is correctly specified, that instruments are valid, or that every chain has converged.
 
-  -------------------------------------------------------------------------------
-  Task                                Use
-  ----------------------------------- -------------------------------------------
-  Estimate a panel model by variable  `PanelSpec` and `bk.fit(df, spec)`
-  name                                
+The documented comparisons are against published paper results. Exact agreement with the original GAUSS output has not been established.
 
-  Create a dependent-variable lag     `lag="auto"`
+For a closer implementation check, compare `evaluate_model(cfg, {...})` with the corresponding GAUSS `evaluate(...)` result using the same authorised input data and specification.
 
-  Run BACE-SDM                        `method="bace"`
+## 15. Before Reporting Results
 
-  Run BMA-FLS                         `method="fls"`
+Before presenting estimates in a thesis, paper or research report, consider the following checklist:
 
-  Run BAMLE                           `method="bamle"`
+1. Check unit identifiers, time periods, duplicate records, missing values and panel balance.
+2. Define every variable and report its units and transformations.
+3. Explain why the selected estimator fits the research question.
+4. Report model-size and coefficient priors.
+5. Report iterations, burn-in, random seed, chain type and diagnostics.
+6. Check sampler behaviour; iteration count alone does not establish convergence.
+7. Explain instrument relevance and the exclusion restriction separately.
+8. Interpret PIPs as model-inclusion probabilities, not probabilities of causality.
+9. Disclose relevant implementation limitations and experimental diagnostics.
 
-  Estimate with potentially           `IVSpec` and `bk.fit(data, iv_spec)`
-  endogenous regressors               
+---
 
-  Use numeric arrays                  `BMAConfig` or `BMAIVConfig`
+## Getting Started
 
-  View posterior results              `res.summary()` or `res.to_dataframe()`
+The recommended starting point is to install BMAKIT with its full dependencies and run one of the supplied demonstration scripts.
 
-  Plot panel PIPs                     `res.plot_pip()`
+```bash
+python -m pip install -e ".[full]"
 
-  Run tests                           `python -m unittest discover -s tests -v`
-  -------------------------------------------------------------------------------
+python examples/bmakit_panel_example.py
 
-**Recommended first step:** run
-`examples/bmakit_panel_example.py` or
-`examples/bmakit_iv_example.py` with the supplied simulated dataset
-to see the corresponding workflow. Then adapt the specification and
-input data to your research question.
+python examples/bmakit_iv_example.py
+```
 
-## 15. References
+The examples use simulated datasets and demonstrate the panel and instrumental-variable workflows.
 
-Moral-Benito, E. (2012). Determinants of economic growth: A Bayesian panel data approach. *The Review of Economics and Statistics*, 94(2), 566–579. https://doi.org/10.1162/REST_a_00154
+After running the examples, replace the demonstration datasets and model specifications with the data and variables relevant to your research.
 
-León-González, R., & Montolio, D. (2015). Endogeneity and panel data in growth regressions: A Bayesian model averaging approach. *Journal of Macroeconomics*, 46, 23–39. https://doi.org/10.1016/j.jmacro.2015.07.003
+---
+
+## Data and Privacy
+
+The example workflows use simulated demonstration data. Application datasets used during development or replication are not required to use the package and need not be included in a public GitHub repository.
+
+If you publish replication scripts, ensure that they do not contain confidential data. Document the expected input format and allow users to supply their own authorised copies of the data.
+
+---
+
+**Repository:** https://github.com/bayolad004/bmakit
+
+**Package:** `bmakit`
+
+**Version:** 1.0.0
