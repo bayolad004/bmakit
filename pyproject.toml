@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bmakit"
+version = "1.0.0"
+description = "Bayesian model averaging for panel data: BACE-SDM, BMA-FLS, BAMLE and BMA-IV"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["numpy>=1.22", "scipy>=1.9"]
+
+[project.optional-dependencies]
+full = ["pandas>=1.4", "matplotlib>=3.5"]
+test = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["bmakit*"]

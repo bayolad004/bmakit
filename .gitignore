@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Test and tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Generated results
+examples/output/
+examples/output_panel/
+examples/output_iv/
+
+# OS files
+.DS_Store
+Thumbs.db
